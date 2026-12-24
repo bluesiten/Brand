@@ -1,0 +1,36 @@
+name: 한국어 브랜드 히스토리 작성
+on:
+  workflow_dispatch:
+    inputs:
+      limit:
+        description: "작성할 브랜드 수 (인지도순, 비우면 전체)"
+        required: false
+      model:
+        description: "모델 (기본 claude-haiku-5-5)"
+        required: false
+permissions:
+  contents: write
+jobs:
+  write:
+    runs-on: ubuntu-latest
+    timeout-minutes: 300
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install anthropic
+      - run: python scripts/write_history_ko.py
+        env:
+          ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
+          LIMIT: ${{ github.event.inputs.limit }}
+          HISTORY_MODEL: ${{ github.event.inputs.model || 'claude-haiku-5-5' }}
+      - run: python scripts/build_site_data.py
+      - if: always()
+        run: |
+          git config user.name "github-actions"
+          git config user.email "github-actions@users.noreply.github.com"
+          git add data/history data/site.json
+          git diff --cached --quiet || git commit -m "한국어 브랜드 히스토리 갱신"
+          git pull --rebase
+          git push

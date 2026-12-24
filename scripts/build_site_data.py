@@ -60,6 +60,18 @@ def main():
             "sl": b.get("sublines") or [],
             "r": b.get("fame") or 0,
         }
+        # 한국어 히스토리(data/history/*.json)가 있으면 파일명과 한국어 요약을 연결
+        hkey = b.get("id") or "n-" + b["name"]
+        hname = re.sub(r"[^0-9A-Za-z가-힣_-]+", "_", hkey)[:80] + ".json"
+        hpath = os.path.join(ROOT, "data", "history", hname)
+        if os.path.exists(hpath):
+            rec["hf"] = hname
+            try:
+                summ = json.load(open(hpath, encoding="utf-8")).get("summary", "")
+                if summ:
+                    rec["d"] = summ[:300]
+            except Exception:
+                pass
         o = ov.get(key(b.get("name_en"))) or ov.get(key(b["name"]))
         if o:
             if (o.get("설립") or "").strip().isdigit():

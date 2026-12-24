@@ -152,6 +152,18 @@
   .histphoto img{width:100%;max-height:440px;object-fit:cover;filter:grayscale(.25) sepia(.08)}
   .histphoto figcaption{font-size:11.5px;color:var(--ink-3);margin-top:6px}
   .wiki p{margin:0 0 14px}
+  .hsum{font-family:var(--serif);font-size:clamp(18px,2.2vw,22px);line-height:1.7;font-weight:500;max-width:760px;margin:6px 0 26px;word-break:keep-all}
+  .htl{list-style:none;margin:0 0 30px;padding:0;border-left:1px solid var(--ink);max-width:760px}
+  .htl li{position:relative;padding:0 0 18px 26px}
+  .htl li::before{content:"";position:absolute;left:-5px;top:8px;width:9px;height:9px;background:var(--paper);border:1px solid var(--ink);border-radius:50%}
+  .htl .yr{font-family:var(--latin);font-size:24px;font-weight:600;line-height:1.1}
+  .htl .what{font-size:14.5px;color:var(--ink-2);margin-top:3px;word-break:keep-all}
+  .hstory{max-width:760px;font-size:15.5px;line-height:1.9;word-break:keep-all}
+  .hstory p{margin:0 0 16px}
+  .hstory p:first-child::first-letter{font-family:var(--serif);font-size:3.1em;float:left;line-height:.9;margin:6px 8px 0 0;font-weight:900}
+  .hcols{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:22px;max-width:900px;margin:10px 0 6px}
+  .hcols h3{font-size:11px;letter-spacing:.14em;text-transform:uppercase;color:var(--accent);margin:0 0 8px}
+  .hcols ul{margin:0;padding-left:18px;font-size:14px;line-height:1.75}
   .lb{position:fixed;inset:0;z-index:80;background:rgba(15,14,13,.94);display:none;align-items:center;justify-content:center;flex-direction:column;padding:20px}
   .lb.open{display:flex}
   .lb img{max-width:100%;max-height:82vh;object-fit:contain}
@@ -449,7 +461,7 @@ function openDetail(key, push = true) {
       <div class="kicker">History</div>
       <h2>브랜드 히스토리</h2>
       <p class="lead">${b.f ? `${b.f}년 설립 이후의 이야기` : "브랜드가 걸어온 길"}</p>
-      ${tl.length ? `<ol class="timeline">${tl.join("")}</ol>` : ""}
+      ${tl.length ? `<ol class="timeline" id="tl">${tl.join("")}</ol>` : ""}
       <div class="wiki" id="wiki"></div>
       ${b.im ? `<figure class="histphoto"><img loading="lazy" src="${esc(img(b.im, 1100))}" alt="${esc(b.n)} 관련 사진" onerror="this.parentNode.remove()"><figcaption>${esc(b.n)}의 본사·매장 등 관련 사진 — Wikimedia Commons</figcaption></figure>` : ""}
       <dl class="facts">${facts.map(([k, v]) => `<div><dt>${k}</dt><dd>${esc(v)}</dd></div>`).join("")}</dl>
@@ -477,7 +489,27 @@ function openDetail(key, push = true) {
   d.setAttribute("aria-hidden", "false");
   document.body.style.overflow = "hidden";
   document.title = `${b.n} — 브랜드의 모든 것`;
-  loadWiki(b);
+  loadHistory(b);
+}
+// 한국어 히스토리 파일(data/history/*.json)이 있으면 그것을, 없으면 위키백과에서 바로 불러옴
+async function loadHistory(b) {
+  if (!b.hf) return loadWiki(b);
+  const box = $("#wiki");
+  box.innerHTML = `<span style="color:var(--ink-3)">히스토리를 불러오는 중…</span>`;
+  try {
+    const h = await (await fetch("data/history/" + encodeURIComponent(b.hf))).json();
+    if ($("#wiki") !== box) return;
+    const tl = $("#tl"); if (tl && (h.timeline || []).length) tl.remove();
+    box.innerHTML = `
+      ${h.summary ? `<p class="hsum">${esc(h.summary)}</p>` : ""}
+      ${(h.timeline || []).length ? `<ol class="htl">${h.timeline.map(t => `<li><div class="yr">${esc(t.year)}</div><div class="what">${esc(t.text)}</div></li>`).join("")}</ol>` : ""}
+      ${(h.story || []).length ? `<div class="hstory">${h.story.map(p => `<p>${esc(p)}</p>`).join("")}</div>` : ""}
+      ${(h.icons || []).length || (h.people || []).length ? `<div class="hcols">
+        ${(h.icons || []).length ? `<div><h3>Signature</h3><ul>${h.icons.map(x => `<li>${esc(x)}</li>`).join("")}</ul></div>` : ""}
+        ${(h.people || []).length ? `<div><h3>People</h3><ul>${h.people.map(x => `<li>${esc(x)}</li>`).join("")}</ul></div>` : ""}
+      </div>` : ""}
+      <span class="src">${(h.sources || []).map(x => `<a href="${esc(x.url)}" target="_blank" rel="noopener">${esc(x.label)} 「${esc(x.title)}」</a>`).join(" · ")}의 내용을 바탕으로 한국어로 정리했습니다 (CC BY-SA). AI가 정리한 글이라 원문과 다른 부분이 있을 수 있어요.</span>`;
+  } catch (e) { loadWiki(b); }
 }
 async function loadWiki(b) {
   const box = $("#wiki");
