@@ -72,7 +72,7 @@ def extract(lang, title):
     text = intro + ("\n\n" + "\n\n".join(hist) if hist else "")
     # 역사 섹션이 없으면 본문 앞부분(개요 다음 몇 섹션)이라도 담음
     if not hist:
-        more = [f"[{h}]\n{b}" for h, b in secs[1:4] if b and not re.match(r"(references|external links|see also|참고|각주|외부 링크|같이 보기)", h, re.I)]
+        more = [f"[{h}]\n{b}" for _, h, b in secs[1:4] if b and not re.match(r"(references|external links|see also|참고|각주|외부 링크|같이 보기)", h, re.I)]
         text = intro + ("\n\n" + "\n\n".join(more) if more else "")
     text = re.sub(r"\n{3,}", "\n\n", text).strip()
     return {"title": pages[0]["title"], "url": f"https://{lang}.wikipedia.org/wiki/" + pages[0]["title"].replace(" ", "_"),
@@ -105,8 +105,15 @@ def main():
                 "founder": b.get("founder"), "parent": b.get("parent"), "website": b.get("website", ""),
                 "fame": b.get("fame", 0), "src": src}
 
+    def safe(b):
+        try:
+            return work(b)
+        except Exception as e:
+            print("  건너뜀:", b["name"], str(e)[:80], flush=True)
+            return None
+
     with ThreadPoolExecutor(8) as ex:
-        rows = [r for r in ex.map(work, brands) if r]
+        rows = [r for r in ex.map(safe, brands) if r]
     rows.sort(key=lambda r: -(r["fame"] or 0))
     with open(os.path.join(ROOT, "data", "history_src.jsonl"), "w", encoding="utf-8") as f:
         for r in rows:
